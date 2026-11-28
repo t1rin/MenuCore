@@ -7,10 +7,12 @@ def get_token(length: int) -> str:
 
 
 def format(text: str, **data: Any) -> str:
+    """Подставляет данные в шаблон, не падая на кривой строке формата."""
     try:
         return text.format(**data)
-    except KeyError:
+    except (KeyError, IndexError, ValueError):
         return text
+
 
 def is_valid_args(data: dict[str, Any], need_args: list[str]) -> bool:
     return set(need_args) <= set(data.keys())

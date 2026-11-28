@@ -1,5 +1,5 @@
-from typing import Callable, Any, Literal
-from pydantic import BaseModel, ConfigDict
+from typing import Callable, Any
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class MenuButton(BaseModel):
@@ -15,9 +15,9 @@ class MenuMessage(BaseModel):
 
     id: str
     title: str
-    buttons: list[list[MenuButton]] = []
+    buttons: list[list[MenuButton]] = Field(default_factory=list)
     attach: dict[str, list[tuple[str, str]]] | None = None  # {type: [(caption, url), ...], ...}
-    need_args: list[str] = []
+    need_args: list[str] = Field(default_factory=list)
 
 
 MenuRegistry = dict[str, MenuMessage]

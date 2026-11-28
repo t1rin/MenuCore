@@ -9,6 +9,7 @@ from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio,
                            InputMedia)
 
+from ..utils import format
 from ..models import MenuButton
 from .attachment import get_media_data
 from .keyboard import get_keyboard_data
@@ -24,13 +25,6 @@ __SEND_METHOD_BY_CLASS: dict[type, str] = {
 __logger = logging.getLogger(__name__)
 context_cache: dict[str, dict[str, Any]] = {}
 message_tokens: dict[tuple[int, tuple[int, ...]], set[str]] = {}
-
-
-def __format(text: str, **data: Any) -> str:
-    try:
-        return text.format(**data)
-    except KeyError:
-        return text
 
 
 async def __invalidate_message(bot: Bot, chat_id: int, message_id: int) -> None:
@@ -117,7 +111,7 @@ async def build(event: CallbackQuery | Message,
     
     message = event.message if isinstance(event, CallbackQuery) else event
 
-    text = __format(title, **data) if title else ". . ."
+    text = format(title, **data) if title else ". . ."
     media = get_media_data(attach) if attach else None
     keyboard, new_tokens = (get_keyboard_data(buttons, context_cache, **data)
                             if buttons is not None else (None, set()))

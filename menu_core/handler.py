@@ -6,8 +6,9 @@ from aiogram import Router, Bot, F
 from aiogram.types import Message, CallbackQuery
 from pydantic import ValidationError
 
+from .utils import get_token
 from .callbacks import menu_cb
-from .builder import call, context_cache, get_token
+from .builder import build, context_cache
 from .models import MenuRegistry, MenuMessage, MenuButton
 from .errors import RegisterError, MenuCoreError
 
@@ -81,7 +82,7 @@ async def start_menu(target: Bot | Message | CallbackQuery,
             raise MenuCoreError("`chat_id` cannot be None when target is Bot.")
         event = await target.send_message(chat_id=chat_id, text=". . .")
     if not isinstance(event, Bot):
-        await call(
+        await build(
             event, 
             title=menu_data.title, 
             buttons=menu_data.buttons,
@@ -129,7 +130,7 @@ async def __handler(callback: CallbackQuery, **handler_data: Any) -> None:
         )
 
     if config is not None:
-        await call(callback, **config, **context_data)
+        await build(callback, **config, **context_data)
     else:
         await callback.answer()
             

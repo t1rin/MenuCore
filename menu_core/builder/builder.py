@@ -1,26 +1,18 @@
 import logging
 from typing import Any
-from secrets import token_urlsafe
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
-from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+from aiogram.types import InlineKeyboardMarkup
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio,
-                           InputMedia, FSInputFile)
+                           InputMedia)
 
-from .models import MenuButton
-from .errors import InvalidTypeAttach, MenuCoreError
-from .callbacks import menu_cb
+from ..models import MenuButton
+from .attachment import get_media_data
+from .keyboard import get_keyboard_data
 
-
-__TYPES_ATTACH: dict[str, type] = {
-    "document": InputMediaDocument,
-    "photo": InputMediaPhoto,
-    "video": InputMediaVideo,
-    "audio": InputMediaAudio,
-}
 
 __SEND_METHOD_BY_CLASS: dict[type, str] = {
     InputMediaDocument: "answer_document",
@@ -34,8 +26,11 @@ context_cache: dict[str, dict[str, Any]] = {}
 message_tokens: dict[tuple[int, tuple[int, ...]], set[str]] = {}
 
 
-def get_token(length: int) -> str:
-    return token_urlsafe(length)[:length]
+def __format(text: str, **data: Any) -> str:
+    try:
+        return text.format(**data)
+    except KeyError:
+        return text
 
 
 async def __invalidate_message(bot: Bot, chat_id: int, message_id: int) -> None:
@@ -68,54 +63,6 @@ def __register_messages(chat_id: int,
                         tokens: set[str]) -> None:
     if tokens:
         message_tokens[(chat_id, message_ids)] = tokens
-
-
-def __is_valid_types_attach(types_attach: list[str]) -> bool:
-    _type: Any = None
-    for type_attach in types_attach:
-        if type_attach not in ["document", "photo", "video", "audio"]:
-            return False
-        if _type is None:
-            _type = type_attach
-            continue
-        if _type == type_attach:
-            continue
-        permissions = [("photo", "video"), ("video", "photo")]
-        if (_type, type_attach) not in permissions:
-            return False
-    return True
-
-
-def __build_media(attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
-    if not __is_valid_types_attach(list(attach.keys())):
-        raise InvalidTypeAttach("Attachment type is not valid")
-
-    return [
-        __TYPES_ATTACH[_type](media=FSInputFile(url), caption=caption)
-        for _type, media_items in attach.items()
-        for caption, url in media_items
-    ]
-
-
-def __build_keyboard(matrix_btns: list[list[MenuButton]],
-                     **context: Any) -> tuple[InlineKeyboardMarkup, set]:
-    new_tokens: set[str] = set()
-    inline_keyboard: list[list[InlineKeyboardButton]] = []
-    for line_btns in matrix_btns:
-        line_keyboard: list[InlineKeyboardButton] = []
-        for button in line_btns:
-            __id = button.child_id
-            __func = button.func
-            context_id = get_token(length=8)
-            context_cache[context_id] = {
-                "__id": __id, "__func": __func, **context}
-            new_tokens.add(context_id)
-            data = menu_cb.pack(context_id=context_id)
-            keyboard_button = InlineKeyboardButton(
-                text=button.text, callback_data=data)
-            line_keyboard.append(keyboard_button)
-        inline_keyboard.append(line_keyboard)
-    return InlineKeyboardMarkup(inline_keyboard=inline_keyboard), new_tokens
 
 
 async def __try_edit_message(own_message: Message, text: str, media: list[Any] | None,
@@ -156,18 +103,11 @@ async def __send_new_message(target: Message, own_message: Message | None,
     return messages if messages else None
 
 
-def __format(text: str, **data: Any) -> str:
-    try:
-        return text.format(**data)
-    except KeyError:
-        return text
-
-
-async def call(event: CallbackQuery | Message,
-               *, title: str | None = None,
-               buttons: list[list[MenuButton]] | None = None, 
-               attach: dict[str, list[tuple[str, str]]] | None = None,
-               **data: Any) -> None:
+async def build(event: CallbackQuery | Message,
+                *, title: str | None = None,
+                buttons: list[list[MenuButton]] | None = None, 
+                attach: dict[str, list[tuple[str, str]]] | None = None,
+                **data: Any) -> None:
     """Показывает сообщение с переданными параметрами:
     :code:`title` - текст сообщения
     :code:`buttons` - матрица объектов MenuButton
@@ -178,8 +118,8 @@ async def call(event: CallbackQuery | Message,
     message = event.message if isinstance(event, CallbackQuery) else event
 
     text = __format(title, **data) if title else ". . ."
-    media = __build_media(attach) if attach else None
-    keyboard, new_tokens = (__build_keyboard(buttons, **data)
+    media = get_media_data(attach) if attach else None
+    keyboard, new_tokens = (get_keyboard_data(buttons, context_cache, **data)
                             if buttons is not None else (None, set()))
         
     bot: Bot | None = None

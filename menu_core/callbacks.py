@@ -29,6 +29,3 @@ class CallbackData:
                 else:
                     kv[k] = v
         return kv
-
-
-menu_cb = CallbackData("__mc")

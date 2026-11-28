@@ -3,11 +3,10 @@ from typing import Any
 from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 from ..models import MenuButton
-from ..callbacks import menu_cb
 from ..utils import get_token
 
 
-def get_keyboard_data(matrix_btns: list[list[MenuButton]],
+def get_keyboard_data(core, matrix_btns: list[list[MenuButton]],
                       context_cache: dict[str, dict[str, Any]],
                       **context: Any) -> tuple[InlineKeyboardMarkup, set]:
     new_tokens: set[str] = set()
@@ -21,7 +20,7 @@ def get_keyboard_data(matrix_btns: list[list[MenuButton]],
             context_cache[context_id] = {
                 "__id": __id, "__func": __func, **context}
             new_tokens.add(context_id)
-            data = menu_cb.pack(context_id=context_id)
+            data = core.menu_cb.pack(context_id=context_id)
             keyboard_button = InlineKeyboardButton(
                 text=button.text, callback_data=data)
             line_keyboard.append(keyboard_button)

@@ -116,7 +116,7 @@ async def build(core, event: CallbackQuery | Message,
     message = event.message if isinstance(event, CallbackQuery) else event
 
     text = format(title, **data) if title else ". . ."
-    media = get_media_data(attach) if attach else None
+    media = await get_media_data(core, attach) if attach else None
     keyboard, new_tokens = (get_keyboard_data(core, buttons, core.context_cache, **data)
                             if buttons is not None else (None, set()))
         

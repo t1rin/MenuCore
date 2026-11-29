@@ -16,19 +16,22 @@ from .builder.attachment import get_media_data
 class MenuCore:
     MAX_CONTEXT_ENTRIES: int = 2048
 
-    def __init__(self, bot: Bot):
+    def __init__(self, bot: Bot, source_chat_id: int | None = None) -> None:
         self.bot: Bot = bot
         self.router: Router = Router()
 
         self.registry: MenuRegistry = {}
+        self.menu_cb: CallbackData = CallbackData("__mc")
         self.message_tokens: dict[tuple[int, tuple[int, ...]], set[str]] = {}
         self.context_cache: dict[str, dict[str, Any]] = {}
-        self.menu_cb: CallbackData = CallbackData("__mc")
+        self.attachment_cache: dict[str, str] = {}
+
+        self.source_chat_id: int | None = source_chat_id
 
         self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
 
 
-    def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
+    async def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
         """Подключает меню
         :code:`source_menus` - список для регистрации меню"""
 
@@ -55,7 +58,7 @@ class MenuCore:
                                             f"references unknown child_id {repr(button.child_id)}")
             if menu.attach is not None:
                 try:
-                    get_media_data(menu.attach)
+                    await get_media_data(self, menu.attach)
                 except InvalidTypeAttach as e:
                     raise RegisterError(f"Menu {repr(menu.id)}: {e}") from e
 

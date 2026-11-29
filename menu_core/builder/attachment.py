@@ -14,6 +14,36 @@ __TYPES_ATTACH: dict[str, type] = {
     "audio": InputMediaAudio,
 }
 
+async def cache_media_file(core, path: str, media_type: str,
+                           caption: str = "") -> str | None:
+    """
+    Отправляет файл в указанный чат и возвращает его file_id.
+    media_type: 'photo', 'video', 'document', 'audio'
+    """
+    media = FSInputFile(path)
+    chat_id = core.source_chat_id
+    
+    if chat_id is None:
+        return None
+
+    if media_type == "photo":
+        sent_message = await core.bot.send_photo(chat_id=chat_id, photo=media, caption=caption)
+        file_id = sent_message.photo[-1].file_id
+    elif media_type == "video":
+        sent_message = await core.bot.send_video(chat_id=chat_id, video=media, caption=caption)
+        file_id = sent_message.video.file_id
+    elif media_type == "document":
+        sent_message = await core.bot.send_document(chat_id=chat_id, document=media, 
+                                                    caption=caption)
+        file_id = sent_message.document.file_id
+    elif media_type == "audio":
+        sent_message = await core.bot.send_audio(chat_id=chat_id, audio=media, caption=caption)
+        file_id = sent_message.audio.file_id
+    else:
+        raise ValueError(f"Неподдерживаемый тип медиа: {media_type}")
+    
+    return file_id
+
 
 def is_valid_types_attach(types_attach: list[str]) -> bool:
     _type: Any = None
@@ -31,12 +61,24 @@ def is_valid_types_attach(types_attach: list[str]) -> bool:
     return True
 
 
-def get_media_data(attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
+async def get_media_data(core, attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
     if not is_valid_types_attach(list(attach.keys())):
         raise InvalidTypeAttach("Attachment type is not valid")
 
-    return [
-        __TYPES_ATTACH[_type](media=FSInputFile(path), caption=caption)
-        for _type, media_items in attach.items()
-        for caption, path in media_items
-    ]
+    media_data = []
+    for _type, media_items in attach.items():
+        for caption, path in media_items:
+            if not isinstance(path, str):
+                raise InvalidTypeAttach(f"path must be a string, got {type(path).__name__}")
+            if _type not in __TYPES_ATTACH:
+                raise InvalidTypeAttach(f"Unsupported attachment type: {_type}")
+            file_id = core.attachment_cache.get(path)
+            if file_id is None:
+                cache_id = await cache_media_file(core, path, _type, caption)
+                if cache_id is not None:
+                    core.attachment_cache[path] = cache_id
+                    file_id = cache_id
+                else:
+                    file_id = FSInputFile(path)
+            media_data.append(__TYPES_ATTACH[_type](media=file_id, caption=caption))
+    return media_data

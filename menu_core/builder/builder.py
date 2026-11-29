@@ -1,13 +1,13 @@
 import logging
 from typing import Any
 
-from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio)
 
+from ..errors import InvalidTypeAttach
 from ..utils import format
 from ..models import MenuButton
 from .attachment import get_media_data
@@ -46,7 +46,7 @@ async def __invalidate_message(core, chat_id: int, message_id: int) -> None:
         try:
             await core.bot.delete_message(chat_id, mid)
         except TelegramBadRequest as e:
-            __logger.debug(f"Could not delete message {mid}: {e}")
+            __logger.debug("Could not delete message %s: %s", mid, e)
 
 
 async def __try_edit_message(own_message: Message, text: str, media: list[Any] | None,
@@ -62,28 +62,39 @@ async def __try_edit_message(own_message: Message, text: str, media: list[Any] |
         if "message is not modified" in str(e):
             return True
         else:
-            __logger.debug(f"Could not edit message: {e}")
+            __logger.debug("Could not edit message: %s", e)
     return False
+
+
+async def __send_media(target: Message, media: Any,
+                       keyboard: InlineKeyboardMarkup | None) -> Message:
+    method_name = __SEND_METHOD_BY_CLASS.get(type(media))
+    if method_name is None:
+        raise InvalidTypeAttach(f"Unsupported attach type: {type(media)!r}")
+    method = getattr(target, method_name)
+    return await method(media.media, caption=media.caption, reply_markup=keyboard)
 
 
 async def __send_new_message(target: Message, own_message: Message | None,
                              text: str, media: list[Any] | None,
                              keyboard: InlineKeyboardMarkup | None,
                              ) -> list[Message] | None:
-    if own_message is not None:
-        await target.delete()
-
     messages: list[Message] = []
     if media and len(media) > 1:
         messages.extend(await target.answer_media_group(media=media))
         if keyboard is not None:
             messages.append(await target.answer(text, reply_markup=keyboard))
     elif media:
-        method = getattr(target, __SEND_METHOD_BY_CLASS[type(media[0])])
-        messages.append(await method(
-            media[0].media, caption=media[0].caption, reply_markup=keyboard))
+        messages.append(await __send_media(target, media[0], keyboard))
     else:
         messages.append(await target.answer(text, reply_markup=keyboard))
+
+    if own_message is not None:
+        try:
+            await own_message.delete()
+        except TelegramBadRequest as e:
+            __logger.debug("Could not delete message %s: %s", own_message.message_id, e)
+
     return messages if messages else None
 
 
@@ -102,20 +113,15 @@ async def build(core, event: CallbackQuery | Message,
     keyboard, new_tokens = (get_keyboard_data(core, buttons, core.context_cache, **data)
                             if buttons is not None else (None, set()))
         
-    bot: Bot | None = None
     own_message: Message | None = None
     if isinstance(message, Message):
-        bot = message.bot
         if (
-            bot is not None and
             message.from_user is not None
-            and message.from_user.id == bot.id
+            and message.from_user.id == core.bot.id
         ):
             own_message = message
-        else:
-            bot = None
 
-    if own_message is not None and bot is not None:
+    if own_message is not None:
         await __invalidate_message(core, own_message.chat.id,
                                    own_message.message_id)
 

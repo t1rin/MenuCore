@@ -22,10 +22,5 @@ class CallbackData:
         if rest:
             for chunk in rest.split(":"):
                 k, _, v = chunk.partition("=")
-                if v.isdigit():
-                    kv[k] = int(v)
-                elif v == "None":
-                    kv[k] = None
-                else:
-                    kv[k] = v
+                kv[k] = None if v == "None" else v
         return kv

@@ -21,6 +21,8 @@ __SEND_METHOD_BY_CLASS: dict[type, str] = {
     InputMediaAudio: "answer_audio",
 }
 
+__MEDIA_GROUP_LIMIT = 10
+
 __logger = logging.getLogger(__name__)
 
 
@@ -81,7 +83,12 @@ async def __send_new_message(target: Message, own_message: Message | None,
                              ) -> list[Message] | None:
     messages: list[Message] = []
     if media and len(media) > 1:
-        messages.extend(await target.answer_media_group(media=media))
+        for start in range(0, len(media), __MEDIA_GROUP_LIMIT):
+            chunk = media[start:start + __MEDIA_GROUP_LIMIT]
+            if len(chunk) == 1:
+                messages.append(await __send_media(target, chunk[0], None))
+            else:
+                messages.extend(await target.answer_media_group(media=chunk))
         if keyboard is not None:
             messages.append(await target.answer(text, reply_markup=keyboard))
     elif media:

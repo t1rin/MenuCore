@@ -1,23 +1,21 @@
-import logging
-import inspect
-from typing import Any, Callable, Coroutine
+from typing import Any
 
 from aiogram import Router, Bot, F
 from aiogram.types import Message, CallbackQuery
 from pydantic import ValidationError
 
 from .callbacks import CallbackData
-from .errors import RegisterError, MenuCoreError
-from .models import MenuRegistry, MenuMessage, MenuButton
+from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
+from .models import MenuRegistry, MenuMessage
 from .handler import callback_handler
 from .utils import is_valid_args
 from .builder import build
-
-
-__logger = logging.getLogger(__name__)
+from .builder.attachment import get_media_data
 
 
 class MenuCore:
+    MAX_CONTEXT_ENTRIES: int = 2048
+
     def __init__(self, bot: Bot):
         self.bot: Bot = bot
         self.router: Router = Router()
@@ -27,7 +25,7 @@ class MenuCore:
         self.context_cache: dict[str, dict[str, Any]] = {}
         self.menu_cb: CallbackData = CallbackData("__mc")
 
-        self.router.callback_query(F.data.startswith("__mc:"))(self.__handler)
+        self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
 
 
     def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
@@ -56,6 +54,20 @@ class MenuCore:
                                             f"references unknown child_id {repr(button.child_id)}")
 
 
+    def prune_context(self) -> None:
+        """Убирает самые старые токены, чтобы кэш контекста не рос бесконечно."""
+
+        overflow = len(self.context_cache) - self.MAX_CONTEXT_ENTRIES
+        if overflow > 0:
+            for token in list(self.context_cache)[:overflow]:
+                self.context_cache.pop(token, None)
+
+        alive = self.context_cache.keys()
+        for key, tokens in list(self.message_tokens.items()):
+            if not tokens.intersection(alive):
+                self.message_tokens.pop(key, None)
+
+
     async def start_menu(self, target: Bot | Message | CallbackQuery,
                          chat_id: int | None = None,
                          *, menu_id: str, **data: Any) -> None:
@@ -67,9 +79,9 @@ class MenuCore:
 
         if not self.registry:
             raise MenuCoreError("Menu data is not initialized. Call 'register_menus()' before accessing menus.")
-        if menu_id not in self.registry:
+        menu_data = self.registry.get(menu_id)
+        if menu_data is None:
             raise MenuCoreError(f"Menu with ID {repr(menu_id)} was not found. Available: {list(self.registry.keys())}")
-        menu_data = self.registry[menu_id]
 
         if not is_valid_args(data, menu_data.need_args):
             raise MenuCoreError("Invalid arguments were passed to this menu.")

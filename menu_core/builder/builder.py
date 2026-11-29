@@ -149,9 +149,9 @@ async def build(core, event: CallbackQuery | Message,
 
     if final_messages is not None and new_tokens:
         message_ids = tuple(msg.message_id for msg in final_messages)
-        if new_tokens:
-            chat_id = final_messages[0].chat.id
-            core.message_tokens[(chat_id, message_ids)] = new_tokens
+        chat_id = final_messages[0].chat.id
+        core.message_tokens[(chat_id, message_ids)] = new_tokens
+        core.prune_context()
 
     if isinstance(event, CallbackQuery):
         await event.answer()

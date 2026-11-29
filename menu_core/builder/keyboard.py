@@ -14,15 +14,16 @@ def get_keyboard_data(core, matrix_btns: list[list[MenuButton]],
     for line_btns in matrix_btns:
         line_keyboard: list[InlineKeyboardButton] = []
         for button in line_btns:
-            __id = button.child_id
-            __func = button.func
             context_id = get_token(length=8)
+            while context_id in context_cache or context_id in new_tokens:
+                context_id = get_token(length=8)
             context_cache[context_id] = {
-                "__id": __id, "__func": __func, **context}
+                **context, "__id": button.child_id, "__func": button.func}
             new_tokens.add(context_id)
             data = core.menu_cb.pack(context_id=context_id)
             keyboard_button = InlineKeyboardButton(
                 text=button.text, callback_data=data)
             line_keyboard.append(keyboard_button)
         inline_keyboard.append(line_keyboard)
+    core.prune_context()
     return InlineKeyboardMarkup(inline_keyboard=inline_keyboard), new_tokens

@@ -35,23 +35,31 @@ class MenuCore:
         if self.registry:
             raise RegisterError("Cannot register menus: menu data is already initialized.")
 
+        registry: MenuRegistry = {}
         for i, source_menu in enumerate(source_menus):
             try:
                 menu = MenuMessage.model_validate(source_menu)
             except ValidationError as e:
                 raise RegisterError(f"source_menus[{i}]: invalid menu data\n{e}") from e
 
-            if menu.id in self.registry:
+            if menu.id in registry:
                 raise RegisterError(f"Duplicate menu id: {repr(menu.id)}")
 
-            self.registry[menu.id] = menu
+            registry[menu.id] = menu
 
-        for menu in self.registry.values():
+        for menu in registry.values():
             for row in menu.buttons:
                 for button in row:
-                    if button.child_id is not None and button.child_id not in self.registry:
+                    if button.child_id is not None and button.child_id not in registry:
                         raise RegisterError(f"Menu {repr(menu.id)}: button {repr(button.text)} "
                                             f"references unknown child_id {repr(button.child_id)}")
+            if menu.attach is not None:
+                try:
+                    get_media_data(menu.attach)
+                except InvalidTypeAttach as e:
+                    raise RegisterError(f"Menu {repr(menu.id)}: {e}") from e
+
+        self.registry = registry
 
 
     def prune_context(self) -> None:
@@ -86,19 +94,22 @@ class MenuCore:
         if not is_valid_args(data, menu_data.need_args):
             raise MenuCoreError("Invalid arguments were passed to this menu.")
 
-        event = target
         if isinstance(target, Bot):
             if chat_id is None:
                 raise MenuCoreError("`chat_id` cannot be None when target is Bot.")
-            event = await target.send_message(chat_id=chat_id, text=". . .")
-        if not isinstance(event, Bot):
-            await build(
-                self, event,
-                title=menu_data.title,
-                buttons=menu_data.buttons,
-                attach=menu_data.attach,
-                **data,
-            )
+            event: Message | CallbackQuery = await target.send_message(chat_id=chat_id, text=". . .")
+        elif isinstance(target, (Message, CallbackQuery)):
+            event = target
+        else:
+            raise MenuCoreError("`target` must be a Bot, Message or CallbackQuery instance.")
+
+        await build(
+            self, event,
+            title=menu_data.title,
+            buttons=menu_data.buttons,
+            attach=menu_data.attach,
+            **data,
+        )
 
     
     async def __handler(self, callback: CallbackQuery, 

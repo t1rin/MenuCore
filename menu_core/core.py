@@ -17,7 +17,9 @@ class MenuCore:
     PRELOAD_CONTEXT: bool = False
     MAX_CONTEXT_ENTRIES: int = 2048
 
-    def __init__(self, bot: Bot, source_chat_id: int | None = None) -> None:
+    def __init__(self, bot: Bot, 
+                 source_chat_id: int | None = None,
+                 cache_file_path: str | None = None) -> None:
         self.bot: Bot = bot
         self.router: Router = Router()
 
@@ -28,8 +30,12 @@ class MenuCore:
         self.attachment_cache: dict[str, str] = {}
 
         self.source_chat_id: int | None = source_chat_id
+        self.cache_file_path: str | None = cache_file_path
+
+        self.__load_cache()
 
         self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
+        self.router.shutdown.register(self.__on_shutdown)
 
 
     async def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
@@ -119,6 +125,46 @@ class MenuCore:
         )
 
     
+    def __save_cache(self) -> None:
+        if self.cache_file_path is None:
+            return
+
+        import json
+        from datetime import datetime
+
+        cache_data = {
+            "version": 1.0,
+            "bot_id": self.bot.id,
+            "saved_at": datetime.utcnow().isoformat() + "Z",
+            "attachments": self.attachment_cache,
+        }
+
+        with open(self.cache_file_path, "w", encoding="utf-8") as f:
+            json.dump(cache_data, f, ensure_ascii=False, indent=4)
+
+
+    def __load_cache(self) -> None:
+        if self.cache_file_path is None:
+            return
+
+        import json
+
+        try:
+            with open(self.cache_file_path, "r", encoding="utf-8") as f:
+                cache_data = json.load(f)
+                if cache_data.get("version") != 1 or cache_data.get("bot_id") != self.bot.id:
+                    return
+                self.attachment_cache = cache_data.get("attachments", {})
+        except FileNotFoundError:
+            pass
+        except (json.JSONDecodeError, ValueError) as e:
+            raise MenuCoreError(f"Failed to load cache from {self.cache_file_path}: {e}") from e
+
+
     async def __handler(self, callback: CallbackQuery, 
                   **handler_data: Any) -> Any:
         return await callback_handler(self, callback, **handler_data)
+
+    
+    async def __on_shutdown(self) -> None:
+        self.__save_cache()

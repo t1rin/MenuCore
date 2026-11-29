@@ -4,16 +4,17 @@ from aiogram import Router, Bot, F
 from aiogram.types import Message, CallbackQuery
 from pydantic import ValidationError
 
-from .callbacks import CallbackData
+from .builder import build
+from .builder.attachment import get_media_data, validate_types_attach
 from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
 from .models import MenuRegistry, MenuMessage
 from .handler import callback_handler
+from .callbacks import CallbackData
 from .utils import is_valid_args
-from .builder import build
-from .builder.attachment import get_media_data
 
 
 class MenuCore:
+    PRELOAD_CONTEXT: bool = False
     MAX_CONTEXT_ENTRIES: int = 2048
 
     def __init__(self, bot: Bot, source_chat_id: int | None = None) -> None:
@@ -58,7 +59,10 @@ class MenuCore:
                                             f"references unknown child_id {repr(button.child_id)}")
             if menu.attach is not None:
                 try:
-                    await get_media_data(self, menu.attach)
+                    if self.PRELOAD_CONTEXT:
+                        await get_media_data(self, menu.attach)
+                    else:
+                        validate_types_attach(self, menu.attach)
                 except InvalidTypeAttach as e:
                     raise RegisterError(f"Menu {repr(menu.id)}: {e}") from e
 

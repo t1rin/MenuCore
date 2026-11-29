@@ -61,17 +61,24 @@ def is_valid_types_attach(types_attach: list[str]) -> bool:
     return True
 
 
-async def get_media_data(core, attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
+def validate_types_attach(core, attach: dict[str, list[tuple[str, str]]]) -> None:
     if not is_valid_types_attach(list(attach.keys())):
         raise InvalidTypeAttach("Attachment type is not valid")
 
-    media_data = []
     for _type, media_items in attach.items():
+        if _type not in __TYPES_ATTACH:
+            raise InvalidTypeAttach(f"Unsupported attachment type: {_type}")
         for caption, path in media_items:
             if not isinstance(path, str):
                 raise InvalidTypeAttach(f"path must be a string, got {type(path).__name__}")
-            if _type not in __TYPES_ATTACH:
-                raise InvalidTypeAttach(f"Unsupported attachment type: {_type}")
+
+
+async def get_media_data(core, attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
+    validate_types_attach(core, attach)
+
+    media_data: list[Any] = []
+    for _type, media_items in attach.items():
+        for caption, path in media_items:
             file_id = core.attachment_cache.get(path)
             if file_id is None:
                 cache_id = await cache_media_file(core, path, _type, caption)

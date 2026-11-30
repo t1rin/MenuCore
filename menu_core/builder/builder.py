@@ -60,6 +60,7 @@ async def __try_edit_message(own_message: Message, text: str, parse_mode: str | 
             await own_message.edit_text(text, parse_mode=parse_mode, reply_markup=keyboard)
             return True
         elif len(media) == 1:
+            media[0] = media[0].model_copy(update={"caption": text})
             await own_message.edit_media(media=media[0], reply_markup=keyboard)
             return True
     except TelegramBadRequest as e:
@@ -70,13 +71,14 @@ async def __try_edit_message(own_message: Message, text: str, parse_mode: str | 
     return False
 
 
-async def __send_media(target: Message, media: Any,
+async def __send_media(target: Message, media: Any, parse_mode: Any,
                        keyboard: InlineKeyboardMarkup | None) -> Message:
     method_name = __SEND_METHOD_BY_CLASS.get(type(media))
     if method_name is None:
         raise InvalidTypeAttach(f"Unsupported attach type: {type(media)!r}")
     method = getattr(target, method_name)
-    return await method(media.media, caption=media.caption, reply_markup=keyboard)
+    return await method(media.media, caption=media.caption,
+                        parse_mode=parse_mode, reply_markup=keyboard)
 
 
 async def __send_new_message(target: Message, own_message: Message | None,
@@ -89,13 +91,14 @@ async def __send_new_message(target: Message, own_message: Message | None,
         for start in range(0, len(media), __MEDIA_GROUP_LIMIT):
             chunk = media[start:start + __MEDIA_GROUP_LIMIT]
             if len(chunk) == 1:
-                messages.append(await __send_media(target, chunk[0], None))
+                messages.append(await __send_media(target, chunk[0], parse_mode, None))
             else:
                 messages.extend(await target.answer_media_group(media=chunk))
         if keyboard is not None:
             messages.append(await target.answer(text, parse_mode=parse_mode, reply_markup=keyboard))
     elif media:
-        messages.append(await __send_media(target, media[0], keyboard))
+        media[0] = media[0].model_copy(update={"caption": text})
+        messages.append(await __send_media(target, media[0], parse_mode, keyboard))
     else:
         messages.append(await target.answer(text, parse_mode=parse_mode, reply_markup=keyboard))
 
@@ -121,7 +124,7 @@ async def build(core, event: CallbackQuery | Message,
     message = event.message if isinstance(event, CallbackQuery) else event
 
     text = format(title, **data) if title else ". . ."
-    media = await get_media_data(core, attach) if attach else None
+    media = await get_media_data(core, attach, parse_mode) if attach else None
     keyboard, new_tokens = (get_keyboard_data(core, menu_id, buttons, 
                                               core.context_cache, **data)
                             if buttons is not None else (None, set()))

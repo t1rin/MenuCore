@@ -1,10 +1,12 @@
 from typing import Any
 
+from aiogram.client.default import Default
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio,
-                           FSInputFile)
+                           FSInputFile, URLInputFile)
 
 from ..errors import InvalidTypeAttach
+from ..utils import is_url
 
 
 __TYPES_ATTACH: dict[str, type] = {
@@ -14,13 +16,18 @@ __TYPES_ATTACH: dict[str, type] = {
     "audio": InputMediaAudio,
 }
 
+
+def get_input_file(path: str) -> FSInputFile | URLInputFile:
+    return URLInputFile(path) if is_url(path) else FSInputFile(path)
+
+
 async def cache_media_file(core, path: str, media_type: str,
                            caption: str = "") -> str | None:
     """
     Отправляет файл в указанный чат и возвращает его file_id.
     media_type: 'photo', 'video', 'document', 'audio'
     """
-    media = FSInputFile(path)
+    media = get_input_file(path)
     chat_id = core.source_chat_id
     
     if chat_id is None:
@@ -73,7 +80,8 @@ def validate_types_attach(core, attach: dict[str, list[tuple[str, str]]]) -> Non
                 raise InvalidTypeAttach(f"path must be a string, got {type(path).__name__}")
 
 
-async def get_media_data(core, attach: dict[str, list[tuple[str, str]]]) -> list[Any]:
+async def get_media_data(core, attach: dict[str, list[tuple[str, str]]],
+                         parse_mode: Any = Default) -> list[Any]:
     validate_types_attach(core, attach)
 
     media_data: list[Any] = []
@@ -86,6 +94,7 @@ async def get_media_data(core, attach: dict[str, list[tuple[str, str]]]) -> list
                     core.attachment_cache[path] = cache_id
                     file_id = cache_id
                 else:
-                    file_id = FSInputFile(path)
-            media_data.append(__TYPES_ATTACH[_type](media=file_id, caption=caption))
+                    file_id = get_input_file(path)
+            media_data.append(__TYPES_ATTACH[_type](
+                media=file_id, caption=caption, parse_mode=parse_mode))
     return media_data

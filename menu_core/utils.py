@@ -1,5 +1,6 @@
 from typing import Any
 from secrets import token_urlsafe
+from urllib.parse import urlparse
 
 
 def get_token(length: int) -> str:
@@ -16,3 +17,14 @@ def format(text: str, **data: Any) -> str:
 
 def is_valid_args(data: dict[str, Any], need_args: list[str]) -> bool:
     return set(need_args) <= set(data.keys())
+
+
+def is_url(value: str) -> bool:
+    """True, если строка похожа на абсолютный http(s)-URL."""
+    if not isinstance(value, str) or not value:
+        return False
+    try:
+        parts = urlparse(value)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.netloc)

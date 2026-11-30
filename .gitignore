@@ -2,4 +2,5 @@
 !/.github/
 /**/__pycache__
 /.env
+/examples
 TODO.md

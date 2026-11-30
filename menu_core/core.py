@@ -119,6 +119,7 @@ class MenuCore:
         await build(
             self, event,
             title=menu_data.title,
+            parse_mode=menu_data.parse_mode,
             buttons=menu_data.buttons,
             attach=menu_data.attach,
             **data,

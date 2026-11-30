@@ -1,6 +1,7 @@
 import logging
 from typing import Any
 
+from aiogram.client.default import Default
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.types import CallbackQuery, Message
 from aiogram.types import InlineKeyboardMarkup
@@ -51,11 +52,12 @@ async def __invalidate_message(core, chat_id: int, message_id: int) -> None:
             __logger.debug("Could not delete message %s: %s", mid, e)
 
 
-async def __try_edit_message(own_message: Message, text: str, media: list[Any] | None,
-                             keyboard: InlineKeyboardMarkup | None) -> bool:
+async def __try_edit_message(own_message: Message, text: str, parse_mode: str | Default | None, 
+                             media: list[Any] | None, keyboard: InlineKeyboardMarkup | None,
+                             ) -> bool:
     try:
         if not media:
-            await own_message.edit_text(text, reply_markup=keyboard)
+            await own_message.edit_text(text, parse_mode=parse_mode, reply_markup=keyboard)
             return True
         elif len(media) == 1:
             await own_message.edit_media(media=media[0], reply_markup=keyboard)
@@ -78,7 +80,8 @@ async def __send_media(target: Message, media: Any,
 
 
 async def __send_new_message(target: Message, own_message: Message | None,
-                             text: str, media: list[Any] | None,
+                             text: str, parse_mode: str | Default | None,
+                             media: list[Any] | None,
                              keyboard: InlineKeyboardMarkup | None,
                              ) -> list[Message] | None:
     messages: list[Message] = []
@@ -90,11 +93,11 @@ async def __send_new_message(target: Message, own_message: Message | None,
             else:
                 messages.extend(await target.answer_media_group(media=chunk))
         if keyboard is not None:
-            messages.append(await target.answer(text, reply_markup=keyboard))
+            messages.append(await target.answer(text, parse_mode=parse_mode, reply_markup=keyboard))
     elif media:
         messages.append(await __send_media(target, media[0], keyboard))
     else:
-        messages.append(await target.answer(text, reply_markup=keyboard))
+        messages.append(await target.answer(text, parse_mode=parse_mode, reply_markup=keyboard))
 
     if own_message is not None:
         try:
@@ -108,6 +111,7 @@ async def __send_new_message(target: Message, own_message: Message | None,
 async def build(core, event: CallbackQuery | Message,
                 *,
                 title: str | None = None,
+                parse_mode: str | Default | None = Default("parse_mode"),
                 buttons: list[list[MenuButton]] | None = None, 
                 attach: dict[str, list[tuple[str, str]]] | None = None,
                 **data: Any) -> None:
@@ -134,7 +138,7 @@ async def build(core, event: CallbackQuery | Message,
 
     edited = False
     if own_message is not None:
-        edited = await __try_edit_message(own_message, text, media, keyboard)
+        edited = await __try_edit_message(own_message, text, parse_mode, media, keyboard)
 
     final_messages: list[Message] | None = None
     if edited and own_message is not None:
@@ -145,7 +149,7 @@ async def build(core, event: CallbackQuery | Message,
             event if isinstance(event, Message) else None)
         if target is not None:
             final_messages = await __send_new_message(
-                target, own_message, text, media, keyboard)
+                target, own_message, text, parse_mode, media, keyboard)
 
     if final_messages is not None and new_tokens:
         message_ids = tuple(msg.message_id for msg in final_messages)

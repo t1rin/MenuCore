@@ -33,7 +33,7 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
         if menu and not is_valid_args(context_data, menu.need_args):
             raise MenuCoreError("Invalid arguments were passed to this menu.")
 
-        _config_keys = ["title", "buttons", "attach"]
+        _config_keys = ["title", "parse_mode", "buttons", "attach"]
         config: dict | None = {
             k: getattr(menu, k)
             for k in _config_keys

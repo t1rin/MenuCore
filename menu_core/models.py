@@ -1,6 +1,8 @@
 from typing import Callable, Any
 from pydantic import BaseModel, ConfigDict, Field
 
+from aiogram.client.default import Default
+
 
 class MenuButton(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -15,6 +17,7 @@ class MenuMessage(BaseModel):
 
     id: str
     title: str
+    parse_mode: str | Default | None = Default("parse_mode")
     buttons: list[list[MenuButton]] = Field(default_factory=list)
     attach: dict[str, list[tuple[str, str]]] | None = None  # {type: [(caption, url), ...], ...}
     need_args: list[str] = Field(default_factory=list)

@@ -110,6 +110,7 @@ async def __send_new_message(target: Message, own_message: Message | None,
 
 async def build(core, event: CallbackQuery | Message,
                 *,
+                menu_id: str,
                 title: str | None = None,
                 parse_mode: str | Default | None = Default("parse_mode"),
                 buttons: list[list[MenuButton]] | None = None, 
@@ -121,7 +122,8 @@ async def build(core, event: CallbackQuery | Message,
 
     text = format(title, **data) if title else ". . ."
     media = await get_media_data(core, attach) if attach else None
-    keyboard, new_tokens = (get_keyboard_data(core, buttons, core.context_cache, **data)
+    keyboard, new_tokens = (get_keyboard_data(core, menu_id, buttons, 
+                                              core.context_cache, **data)
                             if buttons is not None else (None, set()))
         
     own_message: Message | None = None
@@ -158,4 +160,7 @@ async def build(core, event: CallbackQuery | Message,
         core.prune_context()
 
     if isinstance(event, CallbackQuery):
-        await event.answer()
+        try:
+            await event.answer()
+        except TelegramBadRequest:
+            pass

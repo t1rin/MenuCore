@@ -12,6 +12,20 @@ from .utils import is_valid_args
 
 __logger = logging.getLogger(__name__)
 
+_CONFIG_KEYS = ("title", "parse_mode", "buttons", "attach")
+
+
+def get_menu_config(core, context_data: dict, menu_id: str) -> dict:
+    menu = core.registry.get(menu_id) if menu_id else None
+
+    if menu and not is_valid_args(context_data, menu.need_args):
+        raise MenuCoreError("Invalid arguments were passed to this menu.")
+
+    return {
+        k: getattr(menu, k)
+        for k in _CONFIG_KEYS
+    }
+
 
 async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -> None:
     callback_data = core.menu_cb.unpack(callback.data or "")
@@ -25,38 +39,41 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
             pass
         return
 
-    menu_id = context_data.pop("__id", None)
     func = context_data.pop("__func", None)
+    menu_id = context_data.pop("__id", None)
+    parent_id = context_data.pop("__parent_id", None)
     try:
-        menu = core.registry.get(menu_id) if menu_id else None
+        if menu_id is None:
+            menu_id = parent_id
+        config = get_menu_config(core, context_data, menu_id)
 
-        if menu and not is_valid_args(context_data, menu.need_args):
-            raise MenuCoreError("Invalid arguments were passed to this menu.")
-
-        _config_keys = ["title", "parse_mode", "buttons", "attach"]
-        config: dict | None = {
-            k: getattr(menu, k)
-            for k in _config_keys
-        } if menu else None
-
+        result: str | bool | None = None
         if func is not None:
             result = func(context_data, config, handler_data)
             if inspect.isawaitable(result):
                 await result
 
-        if config is not None and set(_config_keys) != set(config.keys()):
-            missing_or_extra = set(_config_keys) ^ set(config.keys())
+        if set(_CONFIG_KEYS) != set(config.keys()):
+            missing_or_extra = set(_CONFIG_KEYS) ^ set(config.keys())
             raise MenuCoreError(
                 f"Menu config was corrupted by handler function. "
-                f"Expected keys: {_config_keys}, got: {list(config.keys())}. "
+                f"Expected keys: {_CONFIG_KEYS}, got: {list(config.keys())}. "
                 f"Mismatched keys: {list(missing_or_extra)}"
             )
 
-        if config is not None:
-            extra = {k: v for k, v in context_data.items() if k not in _config_keys}
-            await build(core, callback, **config, **extra)
-        else:
-            await callback.answer()
+        rebuild = True
+        match result:
+            case str():
+                if result in core.registry:
+                    menu_id = result
+                    config = get_menu_config(core, context_data, menu_id)
+            case bool():
+                rebuild = result
+            case _:
+                rebuild = (menu_id is not None)
+        if rebuild:
+            extra = {k: v for k, v in context_data.items() if k not in _CONFIG_KEYS}
+            await build(core, callback, menu_id=menu_id, **config, **extra)
     finally:
         context_data["__id"] = menu_id
         context_data["__func"] = func

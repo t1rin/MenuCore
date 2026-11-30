@@ -6,7 +6,7 @@ from ..models import MenuButton
 from ..utils import get_token
 
 
-def get_keyboard_data(core, matrix_btns: list[list[MenuButton]],
+def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
                       context_cache: dict[str, dict[str, Any]],
                       **context: Any) -> tuple[InlineKeyboardMarkup, set]:
     new_tokens: set[str] = set()
@@ -18,7 +18,11 @@ def get_keyboard_data(core, matrix_btns: list[list[MenuButton]],
             while context_id in context_cache or context_id in new_tokens:
                 context_id = get_token(length=8)
             context_cache[context_id] = {
-                **context, "__id": button.child_id, "__func": button.func}
+                **context,
+                "__id": button.child_id,
+                "__func": button.func,
+                "__parent_id": menu_id,
+            }
             new_tokens.add(context_id)
             data = core.menu_cb.pack(context_id=context_id)
             keyboard_button = InlineKeyboardButton(

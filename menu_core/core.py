@@ -120,6 +120,7 @@ class MenuCore:
             self, event,
             menu_id=menu_id,
             title=menu_data.title,
+            rich_markdown=menu_data.rich_markdown,
             parse_mode=menu_data.parse_mode,
             buttons=menu_data.buttons,
             attach=menu_data.attach,

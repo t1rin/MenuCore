@@ -3,12 +3,13 @@ from typing import Any
 
 from aiogram.client.default import Default
 from aiogram.exceptions import TelegramBadRequest
+from aiogram.types import InputRichMessage
 from aiogram.types import CallbackQuery, Message
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio)
 
-from ..errors import InvalidTypeAttach
+from ..errors import InvalidTypeAttach, MenuCoreError
 from ..utils import format
 from ..models import MenuButton
 from .attachment import get_media_data
@@ -115,19 +116,42 @@ async def build(core, event: CallbackQuery | Message,
                 *,
                 menu_id: str,
                 title: str | None = None,
+                rich_markdown: str | None = None,
                 parse_mode: str | Default | None = Default("parse_mode"),
                 buttons: list[list[MenuButton]] | None = None, 
                 attach: dict[str, list[tuple[str, str]]] | None = None,
                 **data: Any) -> None:
-    """Показывает сообщение с переданными параметрами"""
-    
+    """Составляет сообщение с переданными параметрами"""
+
     message = event.message if isinstance(event, CallbackQuery) else event
 
-    text = format(title, **data) if title else ". . ."
-    media = await get_media_data(core, attach, parse_mode) if attach else None
+    text = (format(rich_markdown, **data) if rich_markdown
+            else format(title, **data) if title else ". . .")
     keyboard, new_tokens = (get_keyboard_data(core, menu_id, buttons, 
                                               core.context_cache, **data)
                             if buttons is not None else (None, set()))
+    
+    if rich_markdown is not None:
+        if message is None:
+            raise MenuCoreError("Rich messages require a Message or CallbackQuery context.")
+
+        sent = await core.bot.send_rich_message(
+            chat_id=message.chat.id,
+            rich_message=InputRichMessage(markdown=text),
+            reply_markup=keyboard,
+        )
+
+        if isinstance(event, CallbackQuery) and isinstance(event.message, Message):
+            try:
+                await event.message.delete()
+            except TelegramBadRequest:
+                pass
+        if isinstance(event, CallbackQuery):
+            await event.answer()
+        return
+
+    text = format(title, **data) if title else ". . ."
+    media = await get_media_data(core, attach, parse_mode) if attach else None
         
     own_message: Message | None = None
     if isinstance(message, Message):

@@ -12,7 +12,7 @@ from .utils import is_valid_args
 
 __logger = logging.getLogger(__name__)
 
-_CONFIG_KEYS = ("title", "parse_mode", "buttons", "attach")
+_CONFIG_KEYS = ("title", "rich_markdown", "parse_mode", "buttons", "attach")
 
 
 def get_menu_config(core, context_data: dict, menu_id: str) -> dict:

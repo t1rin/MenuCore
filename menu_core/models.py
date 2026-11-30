@@ -16,7 +16,8 @@ class MenuMessage(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     id: str
-    title: str
+    title: str | None = None
+    rich_markdown: str | None = None
     parse_mode: str | Default | None = Default("parse_mode")
     buttons: list[list[MenuButton]] = Field(default_factory=list)
     attach: dict[str, list[tuple[str, str]]] | None = None  # {type: [(caption, url), ...], ...}

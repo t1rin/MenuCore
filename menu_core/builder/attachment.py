@@ -1,4 +1,6 @@
+import logging
 from typing import Any
+from pathlib import Path
 
 from aiogram.client.default import Default
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
@@ -9,6 +11,8 @@ from ..errors import InvalidTypeAttach
 from ..utils import is_url
 
 
+__logger = logging.getLogger(__name__)
+
 TYPES_ATTACH: dict[str, type] = {
     "document": InputMediaDocument,
     "photo": InputMediaPhoto,
@@ -18,7 +22,15 @@ TYPES_ATTACH: dict[str, type] = {
 
 
 def get_input_file(path: str) -> FSInputFile | URLInputFile:
-    return URLInputFile(path) if is_url(path) else FSInputFile(path)
+    if is_url(path):
+        return URLInputFile(path)
+    file = FSInputFile(path)
+    if not Path(path).is_file():
+        raise InvalidTypeAttach(
+            f"Media file not found: {path!r} "
+            f"(resolved: {Path(path).resolve()}, cwd: {Path.cwd()})"
+        )
+    return file
 
 
 async def cache_media_file(core, path: str, media_type: str,
@@ -48,6 +60,8 @@ async def cache_media_file(core, path: str, media_type: str,
         file_id = sent_message.audio.file_id
     else:
         raise ValueError(f"Неподдерживаемый тип медиа: {media_type}")
+
+    __logger.info("Cached media file %s in chat %s", path, chat_id)
     
     return file_id
 

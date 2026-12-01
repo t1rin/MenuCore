@@ -1,3 +1,4 @@
+import logging
 from typing import Any
 
 from aiogram import Router, Bot, F
@@ -11,6 +12,9 @@ from .models import MenuRegistry, MenuMessage
 from .handler import callback_handler
 from .callbacks import CallbackData
 from .utils import is_valid_args
+
+
+logger = logging.getLogger(__name__)
 
 
 class MenuCore:
@@ -32,10 +36,7 @@ class MenuCore:
         self.source_chat_id: int | None = source_chat_id
         self.cache_file_path: str | None = cache_file_path
 
-        self.__load_cache()
-
-        self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
-        self.router.shutdown.register(self.__on_shutdown)
+        self.__startup()
 
 
     async def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
@@ -127,7 +128,33 @@ class MenuCore:
             **data,
         )
 
+
+    def __startup(self) -> None:
+        self.__log_setup()
+
+        logger.info(
+            "MenuCore initialized. Bot ID: %s, Source Chat ID: %s",
+            self.bot.id, self.source_chat_id
+        )
+
+        self.__load_cache()
+        
+        self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
+        self.router.shutdown.register(self.__on_shutdown)
+
     
+    def __log_setup(self) -> None:
+        import pyfiglet
+        print(pyfiglet.figlet_format("MenuCore", font="speed"))
+
+        logging.getLogger("aiogram").setLevel(logging.WARNING)
+        logging.basicConfig(
+            level=logging.INFO,
+            format="[%(levelname)s] - %(asctime)s - <%(name)s> - %(message)s",
+            datefmt="%Y-%m-%d %H:%M:%S",
+        )
+
+
     def __save_cache(self) -> None:
         if self.cache_file_path is None:
             return

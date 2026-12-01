@@ -9,7 +9,7 @@ from ..errors import InvalidTypeAttach
 from ..utils import is_url
 
 
-__TYPES_ATTACH: dict[str, type] = {
+TYPES_ATTACH: dict[str, type] = {
     "document": InputMediaDocument,
     "photo": InputMediaPhoto,
     "video": InputMediaVideo,
@@ -73,7 +73,7 @@ def validate_types_attach(core, attach: dict[str, list[tuple[str, str]]]) -> Non
         raise InvalidTypeAttach("Attachment type is not valid")
 
     for _type, media_items in attach.items():
-        if _type not in __TYPES_ATTACH:
+        if _type not in TYPES_ATTACH:
             raise InvalidTypeAttach(f"Unsupported attachment type: {_type}")
         for caption, path in media_items:
             if not isinstance(path, str):
@@ -95,6 +95,6 @@ async def get_media_data(core, attach: dict[str, list[tuple[str, str]]],
                     file_id = cache_id
                 else:
                     file_id = get_input_file(path)
-            media_data.append(__TYPES_ATTACH[_type](
+            media_data.append(TYPES_ATTACH[_type](
                 media=file_id, caption=caption, parse_mode=parse_mode))
     return media_data

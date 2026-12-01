@@ -3,9 +3,8 @@ from typing import Any
 
 from aiogram.client.default import Default
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import InputRichMessage
-from aiogram.types import CallbackQuery, Message
-from aiogram.types import InlineKeyboardMarkup
+from aiogram.types import InaccessibleMessage, Message
+from aiogram.types import InlineKeyboardMarkup, CallbackQuery
 from aiogram.types import (InputMediaDocument, InputMediaPhoto,
                            InputMediaVideo, InputMediaAudio)
 
@@ -13,6 +12,7 @@ from ..errors import InvalidTypeAttach, MenuCoreError
 from ..utils import format
 from ..models import MenuButton
 from .attachment import get_media_data
+from .rich_message import get_rich_message
 from .keyboard import get_keyboard_data
 
 
@@ -112,6 +112,32 @@ async def __send_new_message(target: Message, own_message: Message | None,
     return messages if messages else None
 
 
+async def __send_rich_message(core, event: CallbackQuery | Message,
+                              message: Message | InaccessibleMessage | None,
+                              text: str, attach: dict[str, list[tuple[str, str]]] | None,
+                              keyboard: InlineKeyboardMarkup | None) -> list[Message] | None:
+    if message is None:
+        raise MenuCoreError("Rich messages require a Message or CallbackQuery context.")
+
+    rich_message = await get_rich_message(core, text, parse_mode, attach)
+
+    messages = [
+        await core.bot.send_rich_message(
+            chat_id=message.chat.id,
+            rich_message=rich_message,
+            reply_markup=keyboard,
+        )
+    ]
+
+    if isinstance(event, CallbackQuery) and isinstance(event.message, Message):
+        try:
+            await event.message.delete()
+        except TelegramBadRequest as e:
+            __logger.debug("Could not delete message %s: %s", message.message_id, e)
+
+    return messages
+
+
 async def build(core, event: CallbackQuery | Message,
                 *,
                 menu_id: str,
@@ -127,58 +153,41 @@ async def build(core, event: CallbackQuery | Message,
 
     text = (format(rich_markdown, **data) if rich_markdown
             else format(title, **data) if title else ". . .")
+    media = await get_media_data(core, attach, parse_mode) if attach else None
     keyboard, new_tokens = (get_keyboard_data(core, menu_id, buttons, 
                                               core.context_cache, **data)
                             if buttons is not None else (None, set()))
-    
-    if rich_markdown is not None:
-        if message is None:
-            raise MenuCoreError("Rich messages require a Message or CallbackQuery context.")
-
-        sent = await core.bot.send_rich_message(
-            chat_id=message.chat.id,
-            rich_message=InputRichMessage(markdown=text),
-            reply_markup=keyboard,
-        )
-
-        if isinstance(event, CallbackQuery) and isinstance(event.message, Message):
-            try:
-                await event.message.delete()
-            except TelegramBadRequest:
-                pass
-        if isinstance(event, CallbackQuery):
-            await event.answer()
-        return
-
-    text = format(title, **data) if title else ". . ."
-    media = await get_media_data(core, attach, parse_mode) if attach else None
-        
-    own_message: Message | None = None
-    if isinstance(message, Message):
-        if (
-            message.from_user is not None
-            and message.from_user.id == core.bot.id
-        ):
-            own_message = message
-
-    if own_message is not None:
-        await __invalidate_message(core, own_message.chat.id,
-                                   own_message.message_id)
-
-    edited = False
-    if own_message is not None:
-        edited = await __try_edit_message(own_message, text, parse_mode, media, keyboard)
 
     final_messages: list[Message] | None = None
-    if edited and own_message is not None:
-        final_messages = [own_message]
+    if rich_markdown is None:
+        own_message: Message | None = None
+        if isinstance(message, Message):
+            if (
+                message.from_user is not None
+                and message.from_user.id == core.bot.id
+            ):
+                own_message = message
 
-    if not edited:
-        target = own_message if own_message is not None else (
-            event if isinstance(event, Message) else None)
-        if target is not None:
-            final_messages = await __send_new_message(
-                target, own_message, text, parse_mode, media, keyboard)
+        if own_message is not None:
+            await __invalidate_message(core, own_message.chat.id,
+                                    own_message.message_id)
+
+        edited = False
+        if own_message is not None:
+            edited = await __try_edit_message(own_message, text, parse_mode, media, keyboard)
+
+        if edited and own_message is not None:
+            final_messages = [own_message]
+
+        if not edited:
+            target = own_message if own_message is not None else (
+                event if isinstance(event, Message) else None)
+            if target is not None:
+                final_messages = await __send_new_message(
+                    target, own_message, text, parse_mode, media, keyboard)
+    else:
+        final_messages = await __send_rich_message(core, event, 
+            message, text, attach, keyboard)
 
     if final_messages is not None and new_tokens:
         message_ids = tuple(msg.message_id for msg in final_messages)

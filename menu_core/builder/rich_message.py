@@ -38,8 +38,7 @@ async def get_rich_media_file_ids(core,
     return file_ids
 
 
-async def get_rich_message(core, markdown: str, parse_mode: str | Default | None,
-                           attach: dict[str, list[tuple[str, str]]] | None,
+async def get_rich_message(core, markdown: str, attach: dict[str, list[tuple[str, str]]] | None,
                            ) -> InputRichMessage:
     """
     Преобразует markdown в InputRichMessage, 

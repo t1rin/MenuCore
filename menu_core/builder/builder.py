@@ -119,7 +119,7 @@ async def __send_rich_message(core, event: CallbackQuery | Message,
     if message is None:
         raise MenuCoreError("Rich messages require a Message or CallbackQuery context.")
 
-    rich_message = await get_rich_message(core, text, parse_mode, attach)
+    rich_message = await get_rich_message(core, text, attach)
 
     messages = [
         await core.bot.send_rich_message(

@@ -25,3 +25,16 @@ class MenuMessage(BaseModel):
 
 
 MenuRegistry = dict[str, MenuMessage]
+
+
+class ControlItem(BaseModel):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    command: str
+    title: str
+    menu_id: str
+    context: dict[str, Any] | None = None
+
+
+ControlRegistry = dict[str, ControlItem]
+

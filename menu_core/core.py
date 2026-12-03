@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from .builder import build
 from .builder.attachment import get_media_data, validate_types_attach
 from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
-from .models import MenuRegistry, MenuMessage
+from .models import MenuRegistry, ControlRegistry, MenuMessage, ControlItem
 from .handler import callback_handler
 from .callbacks import CallbackData
 from .utils import is_valid_args
@@ -27,7 +27,8 @@ class MenuCore:
         self.bot: Bot = bot
         self.router: Router = Router()
 
-        self.registry: MenuRegistry = {}
+        self.menu_registry: MenuRegistry = {}
+        self.control_registry: ControlRegistry | None = None
         self.menu_cb: CallbackData = CallbackData("__mc")
         self.message_tokens: dict[tuple[int, tuple[int, ...]], set[str]] = {}
         self.context_cache: dict[str, dict[str, Any]] = {}
@@ -39,29 +40,33 @@ class MenuCore:
         self.__startup()
 
 
-    async def register_menus(self, source_menus: list[dict[str, Any]]) -> None:
+    async def register_menus(self,
+                             source_menus: list[dict[str, Any]],
+                             source_control: list[dict[str, Any]] | None = None,
+                             ) -> None:
         """Подключает меню
-        :code:`source_menus` - список для регистрации меню"""
+        :code:`source_menus` - список для регистрации меню
+        :code:`source_control` - список элементов выпадающего меню"""
 
-        if self.registry:
+        if self.menu_registry or self.control_registry:
             raise RegisterError("Cannot register menus: menu data is already initialized.")
 
-        registry: MenuRegistry = {}
+        menu_registry: MenuRegistry = {}
         for i, source_menu in enumerate(source_menus):
             try:
                 menu = MenuMessage.model_validate(source_menu)
             except ValidationError as e:
                 raise RegisterError(f"source_menus[{i}]: invalid menu data\n{e}") from e
 
-            if menu.id in registry:
+            if menu.id in menu_registry:
                 raise RegisterError(f"Duplicate menu id: {repr(menu.id)}")
 
-            registry[menu.id] = menu
+            menu_registry[menu.id] = menu
 
-        for menu in registry.values():
+        for menu in menu_registry.values():
             for row in menu.buttons:
                 for button in row:
-                    if button.child_id is not None and button.child_id not in registry:
+                    if button.child_id is not None and button.child_id not in menu_registry:
                         raise RegisterError(f"Menu {repr(menu.id)}: button {repr(button.text)} "
                                             f"references unknown child_id {repr(button.child_id)}")
             if menu.attach is not None:
@@ -73,7 +78,27 @@ class MenuCore:
                 except InvalidTypeAttach as e:
                     raise RegisterError(f"Menu {repr(menu.id)}: {e}") from e
 
-        self.registry = registry
+        self.menu_registry = menu_registry
+
+        if source_control is None:
+            return
+
+        control_registry: ControlRegistry = {}
+        for i, source_control_item in enumerate(source_control):
+            try:
+                item = ControlItem.model_validate(source_control_item)
+            except ValidationError as e:
+                raise RegisterError(f"source_control[{i}]: invalid control item data\n{e}") from e
+
+            if item.command in control_registry:
+                raise RegisterError(f"Duplicate control item command: {repr(item.command)}")
+            if item.menu_id not in menu_registry:
+                raise RegisterError(f"Not found menu_id {repr(item.menu_id)} "
+                                    f"for control item command {repr(item.command)}")
+
+            control_registry[item.command] = item
+
+        self.control_registry = control_registry
 
 
     def prune_context(self) -> None:
@@ -99,11 +124,11 @@ class MenuCore:
         :code:`menu_id` - id начального меню
         :code:`**data` - контекст выполнения"""
 
-        if not self.registry:
+        if not self.menu_registry:
             raise MenuCoreError("Menu data is not initialized. Call 'register_menus()' before accessing menus.")
-        menu_data = self.registry.get(menu_id)
+        menu_data = self.menu_registry.get(menu_id)
         if menu_data is None:
-            raise MenuCoreError(f"Menu with ID {repr(menu_id)} was not found. Available: {list(self.registry.keys())}")
+            raise MenuCoreError(f"Menu with ID {repr(menu_id)} was not found. Available: {list(self.menu_registry.keys())}")
 
         if not is_valid_args(data, menu_data.need_args):
             raise MenuCoreError("Invalid arguments were passed to this menu.")

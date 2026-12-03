@@ -11,7 +11,6 @@ from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
 from .models import MenuRegistry, ControlRegistry, MenuMessage, ControlItem
 from .control import activate_control, deactivate_control, command_handler
 from .handler import callback_handler
-from .callbacks import CallbackData
 from .utils import is_valid_args
 
 
@@ -21,6 +20,7 @@ logger = logging.getLogger(__name__)
 class MenuCore:
     PRELOAD_CONTEXT: bool = False
     MAX_CONTEXT_ENTRIES: int = 2048
+    CORE_CALLBACK_PREFIX: str = "__mc"
 
     def __init__(self, bot: Bot, 
                  source_chat_id: int | None = None,
@@ -30,7 +30,6 @@ class MenuCore:
 
         self.menu_registry: MenuRegistry = {}
         self.control_registry: ControlRegistry | None = None
-        self.menu_cb: CallbackData = CallbackData("__mc")
         self.message_tokens: dict[tuple[int, tuple[int, ...]], set[str]] = {}
         self.context_cache: dict[str, dict[str, Any]] = {}
         self.attachment_cache: dict[str, str] = {}
@@ -170,7 +169,7 @@ class MenuCore:
         
         self.router.message(F.text.startswith("/"))(self.__command_handler)
         self.router.callback_query(F.data.startswith(
-            f"{self.menu_cb.prefix}:"))(self.__callback_handler)
+            f"{self.CORE_CALLBACK_PREFIX}:"))(self.__callback_handler)
         self.router.shutdown.register(self.__on_shutdown)
 
     

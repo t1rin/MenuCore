@@ -29,8 +29,7 @@ def get_menu_config(core, context_data: dict, menu_id: str) -> dict:
 
 
 async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -> None:
-    callback_data = core.menu_cb.unpack(callback.data or "")
-    context_id = callback_data.get("context_id") if callback_data else None
+    context_id = callback.data.split(":")[-1] if callback.data else None
     context_data = core.context_cache.get(context_id) if isinstance(context_id, str) else None
     if context_data is None:
         __logger.debug("Unknown or expired callback token: %r", callback.data)

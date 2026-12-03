@@ -24,7 +24,7 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
                 "__parent_id": menu_id,
             }
             new_tokens.add(context_id)
-            data = core.menu_cb.pack(context_id=context_id)
+            data = f"{core.CORE_CALLBACK_PREFIX}:{context_id}"
             keyboard_button = InlineKeyboardButton(
                 text=button.text, callback_data=data)
             line_keyboard.append(keyboard_button)

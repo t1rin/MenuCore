@@ -9,6 +9,7 @@ from .builder import build
 from .builder.attachment import get_media_data, validate_types_attach
 from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
 from .models import MenuRegistry, ControlRegistry, MenuMessage, ControlItem
+from .control import activate_control, deactivate_control, command_handler
 from .handler import callback_handler
 from .callbacks import CallbackData
 from .utils import is_valid_args
@@ -81,6 +82,7 @@ class MenuCore:
         self.menu_registry = menu_registry
 
         if source_control is None:
+            await deactivate_control(self)
             return
 
         control_registry: ControlRegistry = {}
@@ -99,6 +101,8 @@ class MenuCore:
             control_registry[item.command] = item
 
         self.control_registry = control_registry
+
+        await activate_control(self)
 
 
     def prune_context(self) -> None:
@@ -164,7 +168,9 @@ class MenuCore:
 
         self.__load_cache()
         
-        self.router.callback_query(F.data.startswith(f"{self.menu_cb.prefix}:"))(self.__handler)
+        self.router.message(F.text.startswith("/"))(self.__command_handler)
+        self.router.callback_query(F.data.startswith(
+            f"{self.menu_cb.prefix}:"))(self.__callback_handler)
         self.router.shutdown.register(self.__on_shutdown)
 
     
@@ -216,7 +222,11 @@ class MenuCore:
             raise MenuCoreError(f"Failed to load cache from {self.cache_file_path}: {e}") from e
 
 
-    async def __handler(self, callback: CallbackQuery, 
+    async def __command_handler(self, message: Message) -> None:
+        return await command_handler(self, message)
+
+
+    async def __callback_handler(self, callback: CallbackQuery, 
                   **handler_data: Any) -> Any:
         return await callback_handler(self, callback, **handler_data)
 

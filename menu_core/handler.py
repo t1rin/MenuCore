@@ -16,10 +16,11 @@ _CONFIG_KEYS = ("title", "rich_markdown", "parse_mode", "buttons", "attach")
 
 
 def get_menu_config(core, context_data: dict, menu_id: str) -> dict:
-    menu = core.registry.get(menu_id) if menu_id else None
+    menu = core.menu_registry.get(menu_id) if menu_id else None
 
     if menu and not is_valid_args(context_data, menu.need_args):
-        raise MenuCoreError("Invalid arguments were passed to this menu.")
+        raise MenuCoreError("Invalid arguments were passed to this menu. "
+                            f"Needed: {menu.need_args}")
 
     return {
         k: getattr(menu, k)

@@ -14,6 +14,11 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
     for line_btns in matrix_btns:
         line_keyboard: list[InlineKeyboardButton] = []
         for button in line_btns:
+            if button.link:
+                keyboard_button = InlineKeyboardButton(
+                    text=button.text, url=button.link)
+                line_keyboard.append(keyboard_button)
+                continue
             context_id = get_token(length=8)
             while context_id in context_cache or context_id in new_tokens:
                 context_id = get_token(length=8)

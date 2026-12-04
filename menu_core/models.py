@@ -10,6 +10,7 @@ class MenuButton(BaseModel):
     text: str
     child_id: str | None = None
     func: Callable[..., Any] | None = None
+    link: str | None = None
 
 
 class MenuMessage(BaseModel):

@@ -10,7 +10,7 @@ from .builder.attachment import get_media_data, validate_types_attach
 from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
 from .models import MenuRegistry, ControlRegistry, MenuMessage, ControlItem
 from .control import activate_control, deactivate_control, command_handler
-from .handler import callback_handler
+from .callback import callback_handler
 from .utils import is_valid_args
 
 
@@ -69,6 +69,9 @@ class MenuCore:
                     if button.child_id is not None and button.child_id not in menu_registry:
                         raise RegisterError(f"Menu {repr(menu.id)}: button {repr(button.text)} "
                                             f"references unknown child_id {repr(button.child_id)}")
+                    if button.link and (button.child_id is not None or button.func is not None):
+                        raise RegisterError(f"Menu {repr(menu.id)}: button {repr(button.text)} "
+                                            f"cannot have both link and child_id/func defined.")
             if menu.attach is not None:
                 try:
                     if self.PRELOAD_CONTEXT:

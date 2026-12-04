@@ -34,7 +34,7 @@ class ControlItem(BaseModel):
     command: str
     title: str
     menu_id: str
-    context: dict[str, Any] | None = None
+    context: dict[str, Any] = Field(default_factory=dict)
 
 
 ControlRegistry = dict[str, ControlItem]

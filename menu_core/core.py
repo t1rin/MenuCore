@@ -96,9 +96,15 @@ class MenuCore:
 
             if item.command in control_registry:
                 raise RegisterError(f"Duplicate control item command: {repr(item.command)}")
-            if item.menu_id not in menu_registry:
+
+            target_menu = menu_registry.get(item.menu_id)
+            if target_menu is None:
                 raise RegisterError(f"Not found menu_id {repr(item.menu_id)} "
                                     f"for control item command {repr(item.command)}")
+
+            if not is_valid_args(item.context, target_menu.need_args):
+                raise RegisterError(f"Control item command {repr(item.command)} "
+                                    f"has invalid args for menu {repr(item.menu_id)}")
 
             control_registry[item.command] = item
 

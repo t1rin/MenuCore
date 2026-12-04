@@ -2,14 +2,15 @@ import logging
 from typing import Any
 
 from aiogram import Router, Bot, F
+from aiogram.filters import ExceptionTypeFilter
 from aiogram.types import Message, CallbackQuery
 from pydantic import ValidationError
 
 from .builder import build
 from .builder.attachment import get_media_data, validate_types_attach
-from .errors import RegisterError, MenuCoreError, InvalidTypeAttach
 from .models import MenuRegistry, ControlRegistry, MenuMessage, ControlItem
 from .control import activate_control, deactivate_control, command_handler
+from .errors import RegisterError, MenuCoreError, InvalidTypeAttach, handle_errors
 from .callback import callback_handler
 from .utils import is_valid_args
 
@@ -176,6 +177,7 @@ class MenuCore:
 
         self.__load_cache()
         
+        self.router.error()(handle_errors)
         self.router.message(F.text.startswith("/"))(self.__command_handler)
         self.router.callback_query(F.data.startswith(
             f"{self.CORE_CALLBACK_PREFIX}:"))(self.__callback_handler)

@@ -49,7 +49,13 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
 
         result: str | bool | None = None
         if func is not None:
-            result = func(context_data, config, handler_data)
+            try:
+                result = func(context_data, config, handler_data)
+            except Exception as e:
+                raise MenuCoreError(
+                    f"Ошибка в обработчике меню, переданной func: {e!r}",
+                    user_message="Не удалось выполнить действие",
+                ) from e
             if inspect.isawaitable(result):
                 await result
 
@@ -58,7 +64,8 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
             raise MenuCoreError(
                 f"Menu config was corrupted by handler function. "
                 f"Expected keys: {_CONFIG_KEYS}, got: {list(config.keys())}. "
-                f"Mismatched keys: {list(missing_or_extra)}"
+                f"Mismatched keys: {list(missing_or_extra)}",
+                user_message="Не удалось сформировать меню"
             )
 
         rebuild = True

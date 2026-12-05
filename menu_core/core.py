@@ -138,10 +138,17 @@ class MenuCore:
         :code:`**data` - контекст выполнения"""
 
         if not self.menu_registry:
-            raise MenuCoreError("Menu data is not initialized. Call 'register_menus()' before accessing menus.")
+            raise MenuCoreError(
+                "Menu data is not initialized. "
+                "Call 'register_menus()' before accessing menus.",
+                user_message="Старт не удался"
+            )
         menu_data = self.menu_registry.get(menu_id)
         if menu_data is None:
-            raise MenuCoreError(f"Menu with ID {repr(menu_id)} was not found. Available: {list(self.menu_registry.keys())}")
+            raise MenuCoreError(
+                f"Menu with ID {repr(menu_id)} was not found. "
+                f"Available: {list(self.menu_registry.keys())}"
+            )
 
         if not is_valid_args(data, menu_data.need_args):
             raise MenuCoreError("Invalid arguments were passed to this menu.")
@@ -149,7 +156,8 @@ class MenuCore:
         if isinstance(target, Bot):
             if chat_id is None:
                 raise MenuCoreError("`chat_id` cannot be None when target is Bot.")
-            event: Message | CallbackQuery = await target.send_message(chat_id=chat_id, text=". . .")
+            event: Message | CallbackQuery = await target.send_message(
+                chat_id=chat_id, text=". . .")
         elif isinstance(target, (Message, CallbackQuery)):
             event = target
         else:

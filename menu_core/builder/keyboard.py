@@ -28,6 +28,7 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
                       context_cache: dict[str, dict[str, Any]],
                       **context: Any) -> tuple[InlineKeyboardMarkup, set]:
     quantity_rows = len(matrix_btns)
+    quantity_buttons = sum(map(len, matrix_btns))
     quantity_pages = ((quantity_rows + core.MAX_BUTTONS_PER_COLUMN - 1)
                       // core.MAX_BUTTONS_PER_COLUMN)
     current_page = context.get("__current_page", 0)
@@ -57,12 +58,14 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
 
     if quantity_rows > core.MAX_BUTTONS_PER_COLUMN:
         callback_datas: dict[str, str | None] = {
-            k: None for k in ["prev_page", "next_page", "begin_page", "end_page"]}
+            k: None for k in ["prev_page", "next_page", "current_page", "begin_page", "end_page"]}
         for action in callback_datas.keys():
             auxiliary = {
                 "__action": action,
                 "__current_page": current_page,
                 "__quantity_pages": quantity_pages,
+                "__quantity_buttons": quantity_buttons,
+                "__quantity_rows": quantity_rows,
                 "__parent_id": menu_id,
             }
             context.update(auxiliary)
@@ -73,7 +76,7 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
         inline_keyboard.append([
             InlineKeyboardButton(text="«", callback_data=callback_datas["begin_page"]),
             InlineKeyboardButton(text="❮", callback_data=callback_datas["prev_page"]),
-            InlineKeyboardButton(text=count_text, callback_data="current_page"),
+            InlineKeyboardButton(text=count_text, callback_data=callback_datas["current_page"]),
             InlineKeyboardButton(text="❯", callback_data=callback_datas["next_page"]),
             InlineKeyboardButton(text="»", callback_data=callback_datas["end_page"]),
         ])

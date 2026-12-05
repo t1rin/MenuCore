@@ -13,7 +13,8 @@ from .utils import is_valid_args
 __logger = logging.getLogger(__name__)
 
 _CONFIG_KEYS = ("title", "rich_markdown", "parse_mode", "buttons", "attach")
-_AUXILIRY_KEYS = ("__action", "__prev_page", "__next_page", "__current_page", "__quantity_pages")
+_AUXILIRY_KEYS = ("__action", "__prev_page", "__next_page", "__current_page", "__quantity_pages",
+                  "__quantity_buttons", "__quantity_rows")
 
 
 def get_menu_config(core, context_data: dict, menu_id: str) -> dict:
@@ -44,6 +45,8 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
     if action is not None:
         current_page = context_data.get("__current_page", 0)
         quantity_pages = context_data.get("__quantity_pages", 0)
+        quantity_buttons = context_data.get("__quantity_buttons", 0)
+        quantity_rows = context_data.get("__quantity_rows", 0)
         if action == "prev_page":
             context_data["__current_page"] = max(0, current_page - 1)
         elif action == "next_page": 
@@ -52,6 +55,14 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
             context_data["__current_page"] = 0
         elif action == "end_page":
             context_data["__current_page"] = quantity_pages - 1
+        elif action == "current_page":
+            text = (
+                f"Текущая страница: {current_page + 1}/{quantity_pages}\n"
+                f"Количество рядов кнопок: {quantity_rows}\n"
+                f"Всего кнопок: {quantity_buttons}\n"
+            )
+            await callback.answer(text, show_alert=True)
+            return
 
     func = context_data.pop("__func", None)
     menu_id = context_data.pop("__id", None)

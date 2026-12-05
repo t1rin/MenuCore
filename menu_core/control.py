@@ -1,5 +1,5 @@
 from aiogram.dispatcher.event.bases import SkipHandler
-from aiogram.types import BotCommand
+from aiogram.types import BotCommand, Message
 
 
 async def activate_control(core) -> None:
@@ -19,9 +19,11 @@ async def deactivate_control(core) -> None:
     await core.bot.delete_my_commands()
 
 
-async def command_handler(core, message) -> None:
+async def command_handler(core, message: Message) -> None:
     """Обработчик команды из меню управления"""
     
+    if message.text is None:
+        raise SkipHandler
     command = message.text.lstrip("/").split()[0]
     item = core.control_registry.get(command)
     if item is None:

@@ -52,7 +52,7 @@ async def get_rich_message(core, markdown: str, attach: dict[str, list[tuple[str
 
     rich_media: list[InputRichMessageMedia] = []
     for path, (_type, file_id) in file_ids.items():
-        token = get_token(8)
+        token = get_token(core.LENGTH_TOKEN)
         media = TYPES_ATTACH[_type](media=file_id)
         url = URL_TO_FILE_ID.format(type=_type, id=token)
         markdown = markdown.replace(path, url)

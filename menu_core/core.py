@@ -19,9 +19,12 @@ logger = logging.getLogger(__name__)
 
 
 class MenuCore:
-    PRELOAD_CONTEXT: bool = False
-    MAX_CONTEXT_ENTRIES: int = 2048
     CORE_CALLBACK_PREFIX: str = "__mc"
+    MAX_CONTEXT_ENTRIES: int = 2048
+    MAX_BUTTONS_PER_COLUMN: int = 12
+    MAX_BUTTONS_PER_ROW: int = 8
+    PRELOAD_CONTEXT: bool = False
+    LENGTH_TOKEN: int = 10
 
     def __init__(self, bot: Bot, 
                  source_chat_id: int | None = None,
@@ -66,6 +69,9 @@ class MenuCore:
 
         for menu in menu_registry.values():
             for row in menu.buttons:
+                if len(row) > self.MAX_BUTTONS_PER_ROW:
+                    raise RegisterError(f"Menu {repr(menu.id)}: row has too many buttons "
+                                        f"({len(row)} > {self.MAX_BUTTONS_PER_ROW})")
                 for button in row:
                     if button.child_id is not None and button.child_id not in menu_registry:
                         raise RegisterError(f"Menu {repr(menu.id)}: button {repr(button.text)} "
@@ -186,7 +192,8 @@ class MenuCore:
         self.__load_cache()
         
         self.router.error()(handle_errors)
-        self.router.message(F.text.startswith("/"))(self.__command_handler)
+        if self.control_registry is not None:
+            self.router.message(F.text.startswith("/"))(self.__command_handler)
         self.router.callback_query(F.data.startswith(
             f"{self.CORE_CALLBACK_PREFIX}:"))(self.__callback_handler)
         self.router.shutdown.register(self.__on_shutdown)

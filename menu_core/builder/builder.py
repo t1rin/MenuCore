@@ -170,7 +170,7 @@ async def build(core, event: CallbackQuery | Message,
 
         if own_message is not None:
             await __invalidate_message(core, own_message.chat.id,
-                                    own_message.message_id)
+                                       own_message.message_id)
 
         edited = False
         if own_message is not None:

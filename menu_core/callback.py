@@ -48,6 +48,10 @@ async def callback_handler(core, callback: CallbackQuery, **handler_data: Any) -
             context_data["__current_page"] = max(0, current_page - 1)
         elif action == "next_page": 
             context_data["__current_page"] = min(quantity_pages - 1, current_page + 1)
+        elif action == "begin_page":
+            context_data["__current_page"] = 0
+        elif action == "end_page":
+            context_data["__current_page"] = quantity_pages - 1
 
     func = context_data.pop("__func", None)
     menu_id = context_data.pop("__id", None)

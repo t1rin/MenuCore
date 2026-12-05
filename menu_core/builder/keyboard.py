@@ -57,7 +57,7 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
 
     if quantity_rows > core.MAX_BUTTONS_PER_COLUMN:
         callback_datas: dict[str, str | None] = {
-            k: None for k in ["prev_page", "next_page"]}
+            k: None for k in ["prev_page", "next_page", "begin_page", "end_page"]}
         for action in callback_datas.keys():
             auxiliary = {
                 "__action": action,
@@ -68,12 +68,14 @@ def get_keyboard_data(core, menu_id: str, matrix_btns: list[list[MenuButton]],
             context.update(auxiliary)
             callback_datas[action] = get_callback_data(
                 core, context_cache, new_tokens, **context)
-            
+        
+        count_text = f"{current_page + 1}/{quantity_pages}"
         inline_keyboard.append([
+            InlineKeyboardButton(text="«", callback_data=callback_datas["begin_page"]),
             InlineKeyboardButton(text="❮", callback_data=callback_datas["prev_page"]),
-            InlineKeyboardButton(text=f"{current_page + 1}/{quantity_pages}", 
-                                 callback_data="current_page"),
+            InlineKeyboardButton(text=count_text, callback_data="current_page"),
             InlineKeyboardButton(text="❯", callback_data=callback_datas["next_page"]),
+            InlineKeyboardButton(text="»", callback_data=callback_datas["end_page"]),
         ])
 
     core.prune_context()

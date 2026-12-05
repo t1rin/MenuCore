@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 class MenuCore:
     CORE_CALLBACK_PREFIX: str = "__mc"
     MAX_CONTEXT_ENTRIES: int = 2048
-    MAX_BUTTONS_PER_COLUMN: int = 12
+    MAX_BUTTONS_PER_COLUMN: int = 11
     MAX_BUTTONS_PER_ROW: int = 8
     PRELOAD_CONTEXT: bool = False
     LENGTH_TOKEN: int = 10
